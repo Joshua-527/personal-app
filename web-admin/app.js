@@ -16,8 +16,10 @@
     goals: ['目标管理', '大目标 → 小目标 → 任务 → 子任务'], finance: ['财务管理', '看清现金流，也看清上岸的距离'],
     sleep: ['作息管理', '记录睡眠，不评判状态'], health: ['健康管理', '照顾身体也是上岸的一部分'],
     dashboard: ['数据看板', '用趋势代替连续天数，看见积累'], knowledge: ['知识库', '把看过的内容变成自己的索引'],
-    journal: ['日志', '今天完成了什么，又想明白了什么'], settings: ['设置', '提醒、主题、备份与云同步']
+    journal: ['日志', '最近 30 天完成的任务'], review: ['复盘', '过去每一天的复盘'], settings: ['设置', '提醒、主题、备份与云同步']
   };
+
+  try { if (window.SEED && !DB.list('goal').length) { window.SEED.maybeSeed(); } } catch (err) { console.warn('seed skipped', err); }
 
   function refresh() {
     store.tasks = DB.list('task'); store.goals = DB.list('goal'); store.txns = DB.list('txn'); store.debts = DB.list('debt');
@@ -91,8 +93,9 @@
       toggleTask: function (task) { DB.update('task', task.id, { status: task.status === '已完成' ? '待完成' : '已完成' }); },
       deleteTask: async function (task) { if (await UI.confirm('把「' + task.title + '」移到已删除？此操作不会影响其他任务。', { title: '删除任务', submitText: '移到已删除', danger: true })) { DB.remove('task', task.id); UI.toast('已移到已删除'); } },
       openGoal: function (goal, parentId) {
-        const value = goal || { title: '', type: parentId ? '小目标' : '大目标', parentId: parentId || null, description: '', startDate: DB.today(), endDate: '', kpi: '', status: '进行中', progress: 0 };
+        const value = goal || { title: '', type: parentId ? '小目标' : '大目标', parentId: parentId || null, domain: '个人·重建', description: '', startDate: DB.today(), endDate: '', kpi: '', status: '进行中', progress: 0 };
         const content = '<div class="form-grid">' + F('目标名称', 'title', value.title, { required: true }) +
+          F('领域', 'domain', value.domain || '个人·重建', { type: 'select', options: ['财务·搞钱', '事业·电商', '个人·重建', '学习·成长', '社交·表达', '信仰'] }) +
           F('目标层级', 'type', value.type, { type: 'select', options: ['大目标', '小目标'] }) +
           F('所属大目标', 'parentId', value.parentId || '', { type: 'select', options: [{ value: '', label: '无' }].concat(store.goals.filter(function (g) { return g.type === '大目标' && (!goal || g.id !== goal.id); }).map(function (g) { return { value: g.id, label: g.title }; })) }) +
           F('开始日期', 'startDate', value.startDate, { type: 'date' }) + F('结束日期', 'endDate', value.endDate, { type: 'date' }) +
@@ -149,8 +152,8 @@
 
   const TaskRow = {
     props: { task: { type: Object, required: true }, showGoal: { type: Boolean, default: false } },
-    emits: ['edit'],
-    template: '<div class="task-row" :class="{completed: task.status === \'已完成\'}" @click="$emit(\'edit\', task)" @keydown.enter="$emit(\'edit\', task)" role="button" tabindex="0"><button class="task-check" type="button" @click.stop="$emit(\'toggle\', task)" :aria-label="task.status === \'已完成\' ? \'恢复任务\' : \'完成任务\'">✓</button><div class="grow"><div class="row"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span class="task-title">{{ task.title }}</span><span v-if="task.parentId" class="tag tag-muted">子任务</span></div><div class="task-meta"><span>{{ task.dueDate }}</span><span>{{ task.category }}</span><span v-if="showGoal">{{ task.goalId ? goalName(task.goalId) : \'无目标\' }}</span><span v-if="task.repeat">{{ task.repeat }}</span></div></div><span class="tag" :class="task.status === \'已完成\' ? \'tag-success\' : task.status === \'进行中\' ? \'tag-info\' : \'tag-warning\'">{{ task.status }}</span></div>',
+    emits: ['edit', 'toggle', 'remove'],
+    template: '<div class="task-row" :class="{completed: task.status === \'已完成\'}" @click="$emit(\'edit\', task)" @keydown.enter="$emit(\'edit\', task)" role="button" tabindex="0"><button class="task-del" type="button" @click.stop=\"$emit(\'remove\', task)\" aria-label="删除任务">✕</button><button class="task-check" type="button" @click.stop="$emit(\'toggle\', task)" :aria-label="task.status === \'已完成\' ? \'恢复任务\' : \'完成任务\'">✓</button><div class="grow"><div class="row"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span class="task-title">{{ task.title }}</span><span v-if="task.parentId" class="tag tag-muted">子任务</span></div><div class="task-meta"><span>{{ task.dueDate }}</span><span>{{ task.category }}</span><span v-if="showGoal">{{ task.goalId ? goalName(task.goalId) : \'无目标\' }}</span><span v-if="task.repeat">{{ task.repeat }}</span></div></div><span class="tag" :class="task.status === \'已完成\' ? \'tag-success\' : task.status === \'进行中\' ? \'tag-info\' : \'tag-warning\'">{{ task.status }}</span></div>',
     methods: { goalName: goalName }
   };
   const StatCard = { props: ['label', 'value', 'note', 'tone'], template: '<article class="card stat"><div><div class="stat-label">{{ label }}</div><div class="stat-value" :class="tone || \'\'">{{ value }}</div></div><div class="stat-note">{{ note }}</div></article>' };
@@ -165,8 +168,8 @@
       watch(function () { return store.route; }, function () { UI.closeModal(); if (window.Chart) Object.values(Chart.instances || {}).forEach(function (instance) { instance.destroy(); }); window.scrollTo(0, 0); });
       return { store: store, unread: unread, dateLabel: dateLabel, current: current, openNotifications: mixin.methods.openNotifications };
     },
-    template: '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#/home"><span class="brand-mark">上</span><span class="brand-text"><strong>上岸系统</strong><small>SHANGAN / 2026</small></span></a><nav class="nav" aria-label="主导航"><a v-for="item in nav" :key="item.key" :href="\'#/\' + item.key" :class="{active: store.route === item.key}"><span class="nav-icon" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span></a></nav><div class="sidebar-footer">做一件，就很棒。<br>本地数据 · 离线可用</div></aside><div class="workspace"><header class="topbar"><div><div class="eyebrow">{{ current[0] }}</div><div class="topbar-date">{{ dateLabel }}</div></div><div class="row"><a class="btn btn-ghost btn-sm" href="../app-personal/index.html">个人 App</a><a class="btn btn-ghost btn-sm" href="../app-finance/index.html">财务 App</a><button class="icon-btn" type="button" aria-label="消息" @click="openNotifications">♧<span v-if="unread" class="red-dot"></span></button></div></header><main class="content"><component :is="store.route + \'-view\'"></component></main></div></div>',
-    data: function () { return { nav: [{ key: 'home', label: '首页', icon: '⌂' }, { key: 'tasks', label: '任务管理', icon: '☑' }, { key: 'goals', label: '目标管理', icon: '◎' }, { key: 'finance', label: '财务管理', icon: '¥' }, { key: 'sleep', label: '作息管理', icon: '◷' }, { key: 'health', label: '健康管理', icon: '♡' }, { key: 'dashboard', label: '数据看板', icon: '▥' }, { key: 'knowledge', label: '知识库', icon: '▤' }, { key: 'journal', label: '日志', icon: '✎' }, { key: 'settings', label: '设置', icon: '⚙' }] }; }
+    template: '<div class="app-shell"><aside class="sidebar"><a class="brand" href="#/home"><span class="brand-mark">上</span><span class="brand-text"><strong>上岸系统</strong><small>SHANGAN / 2026</small></span></a><nav class="nav" aria-label="主导航"><a v-for="item in nav" :key="item.key" :href="\'#/\' + item.key" :class="{active: store.route === item.key}"><span class="nav-icon" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span></a></nav></aside><div class="workspace"><header class="topbar"><div><div class="eyebrow">{{ current[0] }}</div><div class="topbar-date">{{ dateLabel }}</div></div><div class="row"><a class="btn btn-ghost btn-sm" href="../app-personal/index.html">个人 App</a><a class="btn btn-ghost btn-sm" href="../app-finance/index.html">财务 App</a><button class="icon-btn" type="button" aria-label="消息" @click="openNotifications">♧<span v-if="unread" class="red-dot"></span></button></div></header><main class="content"><component :is="store.route + \'-view\'"></component></main></div></div>',
+    data: function () { return { nav: [{ key: 'home', label: '首页', icon: '⌂' }, { key: 'tasks', label: '任务管理', icon: '☑' }, { key: 'goals', label: '目标管理', icon: '◎' }, { key: 'finance', label: '财务管理', icon: '¥' }, { key: 'sleep', label: '作息管理', icon: '◷' }, { key: 'health', label: '健康管理', icon: '♡' }, { key: 'dashboard', label: '数据看板', icon: '▥' }, { key: 'knowledge', label: '知识库', icon: '▤' }, { key: 'journal', label: '日志', icon: '▤' }, { key: 'review', label: '复盘', icon: '✎' }, { key: 'settings', label: '设置', icon: '⚙' }] }; }
   };
 
   const app = createApp(App);
@@ -192,8 +195,8 @@
     },
     template: '<section><div class="page-head"><div><div class="eyebrow">TODAY / 首屏零思考</div><h1>今天，先做这一件。</h1><p>不用一次做完所有事。划掉一件，剩余就少一件。</p></div><button class="btn btn-primary" type="button" @click="openTask()">＋ 新增任务</button></div>' +
       '<article class="hero"><div><div class="eyebrow">30 天目标</div><template v-if="bigGoal"><h2>{{ bigGoal.title }}</h2><p>{{ bigGoal.kpi || bigGoal.description || \'把注意力放在下一步。\' }}</p><div style="margin-top:22px"><div class="progress"><span :style="{width: bigGoal.progress + \'%\'}"></span></div><div class="row-between small" style="margin-top:8px"><span>进度 {{ bigGoal.progress }}%</span><span>{{ daysLeft === null ? \'未设截止\' : daysLeft >= 0 ? \'还剩 \' + daysLeft + \' 天\' : \'已过截止，继续也算数\' }}</span></div></div><button class="btn btn-accent btn-sm" style="margin-top:18px" type="button" @click="expanded = !expanded">{{ expanded ? \'收起详情\' : \'展开详情\' }}</button></template><template v-else><h2>先定一个想靠近的大目标</h2><p>目标不用宏大，具体到可以在 30 天内验证就好。</p><button class="btn btn-accent btn-sm" style="margin-top:18px" type="button" @click="openGoal()">＋ 建立目标</button></template></div><div class="hero-number">{{ bigGoal ? bigGoal.progress : 0 }}<small>PERCENT / 目标进度</small></div><div v-if="expanded && bigGoal" class="grid-2" style="grid-column:1/-1;padding-top:20px;border-top:1px solid var(--color-primary-dark)"><div><div class="eyebrow">时间</div><p>{{ bigGoal.startDate }} → {{ bigGoal.endDate || \'未设\' }}</p></div><div><div class="eyebrow">衡量方式</div><p>{{ bigGoal.kpi || \'暂未填写 KPI\' }}</p></div><div style="grid-column:1/-1"><p>{{ bigGoal.description || \'暂时没有补充描述。\' }}</p><button class="btn btn-accent btn-sm" type="button" @click="openGoal(bigGoal)">编辑目标</button></div></div></article>' +
-      '<div class="home-grid"><section class="card"><div class="card-head"><div><div class="eyebrow">ACTION LIST</div><h2 style="margin-top:5px">任务看板</h2></div><div class="tabs"><button v-for="item in [\'今日\', \'本周\', \'本月\', \'已完成\']" :key="item" type="button" :class="{active: tab === item}" @click="tab = item">{{ item }}</button></div></div><task-row v-for="task in visibleTasks" :key="task.id" :task="task" show-goal @edit="openTask" @toggle="toggleTask"></task-row><empty-state v-if="!visibleTasks.length" title="这里暂时是空的" text="添加一件小事，或者好好休息都可以。"></empty-state></section>' +
-      '<aside class="side-stack"><section class="card"><div class="eyebrow">THIS WEEK</div><h2 style="margin:6px 0 14px">本周完成率</h2><div class="stat-value accent">{{ weekRate }}<span style="font-size:16px">%</span></div><div class="progress"><span :style="{width: weekRate + \'%\'}"></span></div><p class="goal-caption">已完成 {{ weekDone.length }} 件 · 待完成 {{ weekActive.length }} 件</p></section><section class="card"><div class="card-head"><h3>接下来</h3><a href="#/tasks" class="small">全部任务 →</a></div><div class="mini-list"><div class="mini-item" v-for="task in upcoming" :key="task.id"><div><div class="row"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span>{{ task.title }}</span></div><div class="small muted">{{ task.dueDate }}</div></div><button class="btn btn-ghost btn-sm" type="button" @click="openTask(task)">详情</button></div><div v-if="!upcoming.length" class="small muted">没有即将到期的任务，节奏可以慢一点。</div></div></section><section class="card"><div class="eyebrow">CASH FLOW / 本月</div><div class="row-between" style="margin-top:14px"><span class="muted">收入</span><b class="mono">{{ money(finance.income) }}</b></div><div class="row-between" style="margin-top:8px"><span class="muted">支出</span><b class="mono">{{ money(finance.expense) }}</b></div><div class="divider"></div><div class="row-between"><span>结余</span><b class="mono" :class="finance.balance >= 0 ? \'amount-in\' : \'amount-out\'">{{ money(finance.balance) }}</b></div><a class="btn btn-ghost btn-sm" href="#/finance" style="margin-top:16px;width:100%">查看财务 →</a></section></aside></div></section>'
+      '<div class="home-grid"><section class="card"><div class="card-head"><div><div class="eyebrow">ACTION LIST</div><h2 style="margin-top:5px">任务看板</h2></div><div class="tabs"><button v-for="item in [\'今日\', \'本周\', \'本月\', \'已完成\']" :key="item" type="button" :class="{active: tab === item}" @click="tab = item">{{ item }}</button></div></div><task-row v-for="task in visibleTasks" :key="task.id" :task="task" show-goal @edit="openTask" @toggle="toggleTask" @remove="deleteTask"></task-row><empty-state v-if="!visibleTasks.length" title="这里暂时是空的" text="添加一件小事，或者好好休息都可以。"></empty-state></section>' +
+      '<aside class="side-stack"><section class="card"><div class="eyebrow">THIS WEEK</div><h2 style="margin:6px 0 14px">本周完成率</h2><div class="stat-value accent">{{ weekRate }}<span style="font-size:16px">%</span></div><div class="progress"><span :style="{width: weekRate + \'%\'}"></span></div><p class="goal-caption">已完成 {{ weekDone.length }} 件 · 待完成 {{ weekActive.length }} 件</p></section><section class="card"><div class="card-head"><h3>接下来</h3><a href="#/tasks" class="small">全部任务 →</a></div><div class="mini-list"><div class="mini-item" v-for="task in upcoming" :key="task.id"><div><div class="row"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span>{{ task.title }}</span></div><div class="small muted">{{ task.dueDate }}</div></div><button class="btn btn-ghost btn-sm" type="button" @click="openTask(task)">详情</button></div><div v-if="!upcoming.length" class="small muted">没有即将到期的任务，节奏可以慢一点。</div></div></section></aside></div></section>'
   };
   app.component('home-view', HomeView);
 
@@ -214,24 +217,63 @@
       },
       activeCount: function () { return activeTasks().length; }
     },
-    template: '<section><div class="page-head"><div><div class="eyebrow">TASKS / 行动清单</div><h1>任务管理</h1><p>当前活跃 {{ activeCount }} 件。删除采用软删除，随时可以恢复。</p></div><button class="btn btn-primary" type="button" @click="openTask()">＋ 新增任务</button></div><div class="card"><div class="filter-bar"><input class="input" v-model="search" placeholder="搜索标题或备注"><select v-model="status"><option value="active">活跃任务</option><option value="all">全部状态</option><option value="待完成">待完成</option><option value="进行中">进行中</option><option value="已完成">已完成</option><option value="已删除">已删除</option></select><select v-model="priority"><option value="">全部优先级</option><option v-for="p in [\'高\',\'中\',\'低\']" :key="p" :value="p">{{ p }}</option></select><select v-model="category"><option value="">全部分类</option><option v-for="c in categories" :key="c" :value="c">{{ c }}</option></select><select v-model="goalId"><option value="">全部目标</option><option v-for="g in store.goals" :key="g.id" :value="g.id">{{ g.title }}</option></select></div><div class="row-between" style="margin-bottom:8px"><span class="small muted">筛选结果 {{ filtered.length }} 件</span><button v-if="filtered.length" class="btn btn-ghost btn-sm" type="button" @click="status = \'all\'; priority = \'\'; category = \'\'; goalId = \'\'; search = \'\'">清除筛选</button></div><task-row v-for="task in filtered" :key="task.id" :task="task" show-goal @edit="openTask" @toggle="toggleTask"></task-row><empty-state v-if="!filtered.length" title="没有符合条件的任务" text="试试调整筛选，或新增一件小事。"></empty-state></div><div class="notice section-gap">小提示：在任务详情的「父任务」中选择一项，即可完成子任务拆分。已删除任务可在状态筛选中查看并编辑恢复。</div></section>',
+    template: '<section><div class="page-head"><div><div class="eyebrow">TASKS / 行动清单</div><h1>任务管理</h1><p>当前活跃 {{ activeCount }} 件。删除采用软删除，随时可以恢复。</p></div><button class="btn btn-primary" type="button" @click="openTask()">＋ 新增任务</button></div><div class="card"><div class="filter-bar"><input class="input" v-model="search" placeholder="搜索标题或备注"><select v-model="status"><option value="active">活跃任务</option><option value="all">全部状态</option><option value="待完成">待完成</option><option value="进行中">进行中</option><option value="已完成">已完成</option><option value="已删除">已删除</option></select><select v-model="priority"><option value="">全部优先级</option><option v-for="p in [\'高\',\'中\',\'低\']" :key="p" :value="p">{{ p }}</option></select><select v-model="category"><option value="">全部分类</option><option v-for="c in categories" :key="c" :value="c">{{ c }}</option></select><select v-model="goalId"><option value="">全部目标</option><option v-for="g in store.goals" :key="g.id" :value="g.id">{{ g.title }}</option></select></div><div class="row-between" style="margin-bottom:8px"><span class="small muted">筛选结果 {{ filtered.length }} 件</span><button v-if="filtered.length" class="btn btn-ghost btn-sm" type="button" @click="status = \'all\'; priority = \'\'; category = \'\'; goalId = \'\'; search = \'\'">清除筛选</button></div><task-row v-for="task in filtered" :key="task.id" :task="task" show-goal @edit="openTask" @toggle="toggleTask" @remove="deleteTask"></task-row><empty-state v-if="!filtered.length" title="没有符合条件的任务" text="试试调整筛选，或新增一件小事。"></empty-state></div><div class="notice section-gap">小提示：在任务详情的「父任务」中选择一项，即可完成子任务拆分。已删除任务可在状态筛选中查看并编辑恢复。</div></section>',
     data: function () { return { status: 'active', priority: '', category: '', goalId: '', search: '', categories: C.CATEGORIES }; }
   };
   app.component('tasks-view', TasksView);
 
+  const DOMAINS = ['财务·搞钱', '事业·电商', '个人·重建', '学习·成长', '社交·表达', '信仰'];
   const GoalsView = {
     computed: {
-      bigGoals: function () { return store.goals.filter(function (g) { return g.type === '大目标'; }); },
-      smallGoals: function () { return store.goals.filter(function (g) { return g.type === '小目标'; }); }
+      groups: function () {
+        const list = DOMAINS.map(function (name) {
+          return { name: name, goals: store.goals.filter(function (g) { return g.type === '大目标' && (g.domain || '个人·重建') === name; }) };
+        });
+        const other = store.goals.filter(function (g) { return g.type === '大目标' && DOMAINS.indexOf(g.domain || '个人·重建') < 0; });
+        if (other.length) list.push({ name: '未分类', goals: other });
+        return list;
+      }
     },
     methods: {
-      children: function (id) { return this.smallGoals.filter(function (g) { return g.parentId === id; }); },
+      children: function (id) { return store.goals.filter(function (g) { return g.parentId === id && g.type === '小目标'; }); },
       tasks: function (id) { return store.tasks.filter(function (t) { return t.goalId === id && t.status !== '已删除'; }); },
-      subtasks: function (id) { return store.tasks.filter(function (t) { return t.parentId === id && t.status !== '已删除'; }); }
+      doneCount: function (id) { return store.tasks.filter(function (t) { return t.goalId === id && t.status === '已完成'; }).length; },
+      allTasks: function (goal) {
+        const ids = [goal.id].concat(this.children(goal.id).map(function (g) { return g.id; }));
+        const self = this;
+        return store.tasks.filter(function (t) { return ids.indexOf(t.goalId) >= 0 && t.status !== '已删除'; });
+      },
+      progressOf: function (goal) {
+        const tasks = this.allTasks(goal);
+        if (!tasks.length) return goal.progress || 0;
+        return Math.round(tasks.filter(function (t) { return t.status === '已完成'; }).length / tasks.length * 100);
+      }
     },
-    template: '<section><div class="page-head"><div><div class="eyebrow">GOAL TREE / 四层结构</div><h1>目标管理</h1><p>目标 → 小目标 → 具体任务 → 子任务。每一层都可以增删改。</p></div><button class="btn btn-primary" type="button" @click="openGoal()">＋ 新增大目标</button></div><div class="tree"><article class="tree-group" v-for="goal in bigGoals" :key="goal.id"><div class="tree-head"><div class="grow"><div class="row"><h2>{{ goal.title }}</h2><span class="tag tag-info">{{ goal.status }}</span></div><div class="row-between small muted" style="margin-top:6px"><span>{{ goal.kpi || \'未设 KPI\' }}</span><span>{{ goal.progress }}%</span></div><div class="progress" style="margin-top:8px"><span :style="{width: goal.progress + \'%\'}"></span></div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="openGoal(goal)">编辑</button><button class="btn btn-ghost btn-sm" type="button" @click="openGoal(null, goal.id)">＋ 小目标</button><button class="btn btn-primary btn-sm" type="button" @click="openTask(null, null, goal.id)">＋ 任务</button><button class="btn btn-ghost btn-sm" type="button" @click="deleteGoal(goal)">删除</button></div></div><div class="tree-children"><div class="tree-node" v-for="small in children(goal.id)" :key="small.id"><div class="node-line"><div class="grow"><div class="node-title"><strong>{{ small.title }}</strong><span class="tag">{{ small.progress }}%</span></div><div class="progress" style="max-width:360px;margin-top:6px"><span :style="{width: small.progress + \'%\'}"></span></div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="openGoal(small)">编辑</button><button class="btn btn-primary btn-sm" type="button" @click="openTask(null, null, small.id)">＋ 任务</button><button class="btn btn-ghost btn-sm" type="button" @click="deleteGoal(small)">删除</button></div></div><template v-for="task in tasks(small.id)" :key="task.id"><div class="tree-node"><div class="node-line"><div class="grow"><div class="node-title"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span>{{ task.title }}</span><span class="tag" :class="task.status === \'已完成\' ? \'tag-success\' : \'tag-warning\'">{{ task.status }}</span></div><div class="small muted">{{ task.dueDate }} · {{ task.category }}</div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="toggleTask(task)">{{ task.status === \'已完成\' ? \'恢复\' : \'完成\' }}</button><button class="btn btn-ghost btn-sm" type="button" @click="openTask(task)">编辑</button><button class="btn btn-ghost btn-sm" type="button" @click="openTask(null, task.id)">＋ 子任务</button><button class="btn btn-ghost btn-sm" type="button" @click="deleteTask(task)">删除</button></div></div><div class="tree-node" v-for="sub in subtasks(task.id)" :key="sub.id" style="margin-left:20px"><div class="node-line"><span class="grow">↳ {{ sub.title }}</span><button class="btn btn-ghost btn-sm" type="button" @click="openTask(sub)">编辑</button></div></div></template><div class="tree-node" v-for="task in tasks(goal.id)" :key="\'direct-\' + task.id"><div class="node-line"><div class="grow"><div class="node-title"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span>{{ task.title }}</span><span class="tag">{{ task.status }}</span></div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="openTask(task)">编辑</button><button class="btn btn-ghost btn-sm" type="button" @click="openTask(null, task.id)">＋ 子任务</button></div></div></div></article></div><empty-state v-if="!bigGoals.length" title="从一个大目标开始" text="例如：30 天内完成第一轮系统复习。"></empty-state></section>'
+    template: `<section><div class="page-head"><div><div class="eyebrow">PANORAMA / 全景看板</div><h1>目标管理</h1><p>六个领域，大目标 → 小目标 → 任务，每一层都能直接改。</p></div><button class="btn btn-primary" type="button" @click="openGoal()">＋ 新增大目标</button></div><div class="tree"><article class="tree-group" v-for="group in groups" :key="group.name"><div class="tree-head"><div class="grow"><div class="eyebrow">DOMAIN</div><h2 style="margin-top:4px">{{ group.name }}</h2></div><button class="btn btn-ghost btn-sm" type="button" @click="openGoal()">＋ 目标</button></div><div class="tree-children"><div v-if="!group.goals.length" class="small muted">这个领域还没有目标，先写一个想靠近的。</div><div class="tree-node" v-for="goal in group.goals" :key="goal.id"><div class="node-line"><div class="grow"><div class="node-title"><strong>{{ goal.title }}</strong><span class="tag tag-info">{{ goal.status }}</span><span class="tag">{{ progressOf(goal) }}%</span></div><div class="progress" style="max-width:420px;margin-top:8px"><span :style="{width: progressOf(goal) + \'%\'}"></span></div><div class="small muted" style="margin-top:6px">{{ goal.kpi || goal.description || '还没写衡量方式' }} · 任务 {{ allTasks(goal).length }} 件 / 已完成 {{ allTasks(goal).filter(t => t.status === '已完成').length }}</div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="openGoal(goal)">编辑</button><button class="btn btn-ghost btn-sm" type="button" @click="openGoal(null, goal.id)">＋ 小目标</button><button class="btn btn-primary btn-sm" type="button" @click="openTask(null, null, goal.id)">＋ 任务</button><button class="btn btn-ghost btn-sm" type="button" @click="deleteGoal(goal)">删除</button></div></div><div class="tree-children" style="padding:0 0 0 18px"><div class="tree-node" v-for="small in children(goal.id)" :key="small.id"><div class="node-line"><div class="grow"><div class="node-title"><strong>{{ small.title }}</strong><span class="tag">{{ small.progress || 0 }}%</span></div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="openGoal(small)">编辑</button><button class="btn btn-primary btn-sm" type="button" @click="openTask(null, null, small.id)">＋ 任务</button><button class="btn btn-ghost btn-sm" type="button" @click="deleteGoal(small)">删除</button></div></div><div class="tree-node" v-for="task in tasks(small.id)" :key="task.id" style="margin-left:12px"><div class="node-line"><div class="grow"><div class="node-title"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span :class="{completed: task.status === \'已完成\'}">{{ task.title }}</span><span class="tag" :class="task.status === \'已完成\' ? \'tag-success\' : \'tag-warning\'">{{ task.status }}</span></div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="openTask(task)">编辑</button><button class="btn btn-ghost btn-sm" type="button" @click="deleteTask(task)">删除</button></div></div></div></div><div class="tree-node" v-for="task in tasks(goal.id)" :key="task.id" style="margin-left:2px"><div class="node-line"><div class="grow"><div class="node-title"><span class="priority-dot" :class="\'priority-\' + task.priority"></span><span :class="{completed: task.status === \'已完成\'}">{{ task.title }}</span><span class="tag" :class="task.status === \'已完成\' ? \'tag-success\' : \'tag-warning\'">{{ task.status }}</span></div></div><div class="inline-actions"><button class="btn btn-ghost btn-sm" type="button" @click="toggleTask(task)">{{ task.status === \'已完成\' ? \'恢复\' : \'完成\' }}</button><button class="btn btn-ghost btn-sm" type="button" @click="deleteTask(task)">删除</button></div></div></div></div></div></article></div></section>`,
+    data: function () { return { domains: DOMAINS }; }
   };
   app.component('goals-view', GoalsView);
+
+  const LogView = {
+    computed: {
+      days: function () {
+        const limit = DB.addDays(DB.today(), -30);
+        const done = store.tasks.filter(function (t) { return t.status === '已完成' && t.completedAt && String(t.completedAt).slice(0, 10) >= limit; });
+        const map = {};
+        done.forEach(function (t) {
+          const day = String(t.completedAt).slice(0, 10);
+          (map[day] = map[day] || []).push(t);
+        });
+        return Object.keys(map).sort().reverse().map(function (day) { return { date: day, tasks: map[day] }; });
+      },
+      total: function () { return this.days.reduce(function (sum, d) { return sum + d.tasks.length; }, 0); }
+    },
+    template: `<section><div class="page-head"><div><div class="eyebrow">LOG / 最近 30 天</div><h1>日志</h1><p>不看连续天数，只看这段时间真正完成了什么。</p></div><span class="tag tag-success">共 {{ total }} 件</span></div><div class="card"><div class="log-day" v-for="day in days" :key="day.date"><div class="log-date">{{ day.date }} 周{{ '日一二三四五六'[new Date(day.date + 'T00:00:00').getDay()] }}</div><div class="done-list"><div v-for="task in day.tasks" :key="task.id">{{ task.title }}</div></div></div><empty-state v-if="!days.length" title="最近 30 天还没有完成记录" text="完成第一件任务后，这里会开始有东西。"></empty-state></div></section>`
+  };
+  app.component('journal-view', LogView);
+
+
+
 
   const FinanceView = {
     data: function () { return { month: DB.today().slice(0, 7) }; },
@@ -331,18 +373,29 @@
   };
   app.component('knowledge-view', KnowledgeView);
 
-  const JournalView = {
-    data: function () { return { date: DB.today(), form: { reflection: '', content: '' } }; },
+
+
+  const ReviewView = {
     computed: {
-      done: function () { return completedOn(this.date); },
-      existing: function () { return store.journals.find(function (j) { return j.date === this.date; }.bind(this)) || null; },
-      doneSummary: function () { return this.done.map(function (t) { return '✓ ' + t.title; }).join('\n'); }
+      reviews: function () { return store.journals.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }); }
     },
-    watch: { date: function () { this.load(); }, 'store.journals.length': function () { this.load(); } },
-    methods: { load: function () { const item = this.existing; this.form.reflection = item ? item.reflection : ''; this.form.content = item ? item.content : ''; }, save: function () { const data = { date: this.date, doneSummary: this.doneSummary, reflection: this.form.reflection, content: this.form.content }; if (this.existing) DB.update('journal', this.existing.id, data); else DB.create('journal', data); UI.toast('日志已保存'); } },
-    template: `<section><div class="page-head"><div><div class="eyebrow">JOURNAL / 每日一页</div><h1>日志</h1><p>事实、感受、下一步，分开写就会清楚一点。</p></div><input class="input" type="date" v-model="date" aria-label="日志日期"></div><div class="journal-layout"><section class="card"><div class="card-head"><div><div class="eyebrow">DONE / 自动汇总</div><h2 style="margin-top:5px">今天完成的事</h2></div><span class="tag tag-success">{{ done.length }} 件</span></div><div class="done-list" v-if="done.length"><div v-for="task in done" :key="task.id">{{ task.title }}</div></div><empty-state v-else title="今天还没有完成记录" text="完成一件任务后，会自动出现在这里。"></empty-state><div class="notice" style="margin-top:18px">完成清单由任务数据自动生成，不需要重复抄写。</div></section><section class="card"><div class="card-head"><h2>复盘与正文</h2><span class="small muted">自动保存到本地数据库</span></div><div class="stack"><label class="field"><span>复盘：什么有效？什么可以调整？</span><textarea v-model="form.reflection" rows="6" placeholder="例如：今天先做最难的一件事，明显更容易开始。"></textarea></label><label class="field"><span>自由正文</span><textarea v-model="form.content" rows="10" placeholder="想到什么就写什么，不需要完整。"></textarea></label><button class="btn btn-primary" type="button" @click="save">保存这一天</button></div></section></div></section>`
+    methods: {
+      lines: function (text) { return String(text || '').split(/\n+/).filter(Boolean); }
+    },
+    template: `<section>
+      <div class="page-head"><div><div class="eyebrow">REVIEW / 复盘</div><h1>过去每一天的复盘</h1><p>每天一行字，攒起来就是轨迹。</p></div><span class="tag tag-info">共 {{ reviews.length }} 天</span></div>
+      <div class="review-list">
+        <article class="review-card" v-for="item in reviews" :key="item.id">
+          <div class="review-date">{{ item.date }}</div>
+          <div class="review-done" v-if="item.doneSummary">{{ item.doneSummary }}</div>
+          <p class="review-note" v-if="item.reflection">{{ item.reflection }}</p>
+        </article>
+        <empty-state v-if="!reviews.length" title="还没有复盘记录" text="在个人 App 的「今天」里写一句，就会出现在这里。"></empty-state>
+      </div>
+    </section>`
   };
-  app.component('journal-view', JournalView);
+  app.component('review-view', ReviewView);
+
 
   const SettingsView = {
     data: function () { return { form: DB.clone(store.setting), syncMessage: '', installable: false }; },
