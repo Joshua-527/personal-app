@@ -307,8 +307,8 @@
   </main>
 
   <nav class="bottom-nav">
-    <button v-for="t in [['today','今天'],['tasks','任务'],['record','记录'],['me','我的']]" :key="t[0]" type="button"
-      :class="{ active: tab === t[0] }" @click="tab = t[0]">{{ t[1] }}</button>
+    <button v-for="t in [['today','⌂','今天'],['tasks','☑','任务'],['record','◷','记录'],['me','◎','我的']]" :key="t[0]" type="button"
+      :class="{ active: tab === t[0] }" @click="tab = t[0]"><span aria-hidden="true">{{ t[1] }}</span>{{ t[2] }}</button>
   </nav>
 </div>`
   });
@@ -317,6 +317,8 @@
   app.config.globalProperties.UI = UI;
   app.config.globalProperties.C = C;
   app.config.globalProperties.dateShort = dateShort;
+
+  try { if (window.SEED && !DB.list('goal').length) { window.SEED.maybeSeed(); } } catch (err) { console.warn('seed skipped', err); }
 
   app.mount('#app');
   if (window.PWA) window.PWA.register();
