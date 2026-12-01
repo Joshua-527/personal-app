@@ -90,6 +90,38 @@
 
   let pushTimer = null;
 
+
+  /* 一键配置：链接里带 ?sync=<base64url({"u":url,"k":key})> 时，自动写入设置并抹掉参数。
+     用途：key 不写死在代码里，但用户点一条链接就能把 4 台设备配好。 */
+  function b64urlDecode(input) {
+    let s = String(input).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+
+  function applyUrlConfig() {
+    try {
+      const search = new URLSearchParams(global.location.search || '');
+      const hash = new URLSearchParams(String(global.location.hash || '').replace(/^#/, ''));
+      const token = search.get('sync') || hash.get('sync');
+      if (!token) return false;
+      const payload = JSON.parse(b64urlDecode(token));
+      const url = String(payload.u || payload.url || '').trim();
+      const key = String(payload.k || payload.key || '').trim();
+      if (!url || !key) return false;
+      global.DB.saveSetting({ cloudUrl: url, cloudKey: key, autoSync: true });
+      if (search.has('sync')) {
+        search.delete('sync');
+        const qs = search.toString();
+        global.history.replaceState(null, '', global.location.pathname + (qs ? '?' + qs : '') + (global.location.hash || ''));
+      }
+      return true;
+    } catch (error) {
+      console.warn('[Sync] 一键配置链接解析失败', error);
+      return false;
+    }
+  }
+
   const Sync = {
     config: config,
     get adapter() { return config().ready ? SupabaseAdapter : LocalAdapter; },
@@ -97,9 +129,11 @@
     pull: function () { return Sync.adapter.pull(); },
     pullMerge: function () { return Sync.adapter.pullMerge(); },
     async exportBackup() { return global.DB.exportData(); },
+    applyUrlConfig: applyUrlConfig,
 
     /* 页面加载时调用：配置了云同步就自动下载一次，并订阅本地改动自动上传（3 秒防抖）。 */
     async autoStart() {
+      applyUrlConfig();
       const cfg = config();
       if (!cfg.ready || !global.DB.getSetting().autoSync) return { ok: true, skipped: true };
       try { await Sync.pull(); } catch (error) { console.warn('[Sync] 自动下载失败', error); }
