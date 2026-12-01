@@ -1,1 +1,29 @@
-
+name: 上岸系统提醒
+on:
+  schedule:
+    - cron: '0 1 * * *'
+    - cron: '0 13 * * 0'
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: 'daily 今日提醒 / weekly 本周回顾'
+        required: false
+        default: 'daily'
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+  FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 发送今日提醒
+        if: github.event_name != 'workflow_dispatch' || inputs.kind != 'weekly'
+        run: python3 scripts/remind.py
+      - name: 发送本周回顾
+        if: github.event_name == 'workflow_dispatch' && inputs.kind == 'weekly'
+        run: python3 scripts/remind.py --weekly
