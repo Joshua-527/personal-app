@@ -137,6 +137,13 @@
       const cfg = config();
       if (!cfg.ready || !global.DB.getSetting().autoSync) return { ok: true, skipped: true };
       try { await Sync.pull(); } catch (error) { console.warn('[Sync] 自动下载失败', error); }
+      // 云端还没有目标时，用全景看板补一次，并同步上去
+      try {
+        if (global.SEED && !global.DB.list('goal').length) {
+          global.SEED.maybeSeed();
+          await Sync.push();
+        }
+      } catch (error) { console.warn('[Sync] 初始目标写入失败', error); }
       global.DB.subscribe(function () {
         clearTimeout(pushTimer);
         pushTimer = setTimeout(function () {
