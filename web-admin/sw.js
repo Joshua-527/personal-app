@@ -1,4 +1,4 @@
-const CACHE = 'shangan-web-v3';
+const CACHE = 'shangan-web-v5';
 const ASSETS = [
   './', './index.html', './app.js', './styles.css', './manifest.webmanifest',
   '../shared/vendor/vue.global.prod.js', '../shared/vendor/chart.umd.js',
