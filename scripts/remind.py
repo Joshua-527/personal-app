@@ -22,6 +22,33 @@ from datetime import date, datetime, timedelta
 TZ_OFFSET_HOURS = 8  # 北京时间
 
 
+
+# 每日时间表（北京时间，周一至周六）—— 与 shared/config.js 的 TIMETABLE 保持一致
+TIMETABLE = [
+    ("09:00", "09:45", "工作单元 1", "处理最重要、最复杂的脑力任务（写作 / 编程 / 策划）。"),
+    ("09:45", "09:55", "短休息 1", "绝对离开工位：接水、远眺窗外、简单伸展。"),
+    ("09:55", "10:40", "工作单元 2", "继续上午核心任务，或处理次优先级工作。"),
+    ("10:40", "10:50", "短休息 2", "上厕所、走动一下，避免看手机。"),
+    ("10:50", "11:35", "工作单元 3", "上午核心任务收尾，或开始需要协作的工作。"),
+    ("11:35", "11:50", "短休息 3", "为午餐做准备，整理桌面，让大脑放松。"),
+    ("11:50", "13:00", "午休 70 分钟", "务必离开工作环境：吃饭、散步、冥想、轻度阅读。"),
+    ("13:00", "13:45", "工作单元 4", "中等难度任务（邮件回复、常规事务），温和启动。"),
+    ("13:45", "14:00", "长休息 15 分钟", "拉伸或眼保健操；下楼走走；吃水果补充能量。"),
+    ("14:00", "14:45", "工作单元 5", "处理需要创造力的任务，或开始新项目模块。"),
+    ("14:45", "14:55", "短休息 4", "活动肩颈，深呼吸，补充水分。"),
+    ("14:55", "15:40", "工作单元 6", "沟通类工作（会议、电话）或重复性任务。"),
+    ("15:40", "15:50", "短休息 5", "短暂放空，可以听音乐，但不要陷进社交媒体。"),
+    ("15:50", "16:35", "工作单元 7", "整理与计划：汇总当天进展，列出明日待办。"),
+    ("16:35", "16:50", "短休息 6", "最后一次能量补充，决定是否进入加班或学习单元。"),
+    ("16:50", "17:35", "工作单元 8（弹性）", "非强制：处理突发事务、低能量学习，或提前结束工作。"),
+    ("17:35", "17:40", "每日复盘", "用 1 分钟记录「今日成果」与「明日一件要事」，然后心理上彻底下班。"),
+]
+
+def minutes_of(hm):
+    hour, minute = hm.split(":")
+    return int(hour) * 60 + int(minute)
+
+
 def now_bj():
     return datetime.utcnow() + timedelta(hours=TZ_OFFSET_HOURS)
 
@@ -109,11 +136,66 @@ def send_feishu(text, dry_run):
     return True
 
 
+
+def setting_flag(name, default=True):
+    """读取云端 setting（entity=setting）里的开关。"""
+    rows, error = supabase_get("setting")
+    if error or not rows:
+        return default
+    for row in rows:
+        if name in row:
+            return bool(row.get(name))
+    return default
+
+
+def pick_node(now, tolerance=20):
+    """返回 (node, 迟到的分钟数)；没有合适的节点则返回 (None, None)。"""
+    current = now.hour * 60 + now.minute
+    found, lag = None, None
+    for node in TIMETABLE:
+        start = minutes_of(node[0])
+        diff = current - start
+        if 0 <= diff <= tolerance:
+            found, lag = node, diff
+    return found, lag
+
+
+def build_timetable(node, lag, tasks):
+    start, end, title, desc = node
+    lines = ["【上岸系统 · 时间表】" + start + "–" + end + "  " + title]
+    lines.append(desc)
+    if node[0] == "09:00":
+        due = pick_today_tasks(tasks)
+        if due:
+            lines.append("")
+            lines.append("今天还有 %d 件待办：" % len(due))
+            for task in due[:3]:
+                lines.append("· " + str(task.get("title") or "")[:30])
+    if lag and lag >= 8:
+        lines.append("（这条提醒晚了 %d 分钟，GitHub 定时任务有延迟属正常）" % lag)
+    lines.append("—— 周一到周六，每到一个节点提醒一次。")
+    return "\n".join(lines)
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--weekly", action="store_true", help="发本周回顾")
+    parser.add_argument("--timetable", action="store_true", help="按每日时间表推送当前节点")
     parser.add_argument("--dry-run", action="store_true", help="只打印，不发送")
     args = parser.parse_args()
+
+    if args.timetable:
+        if not setting_flag("timetablePush", True):
+            print("[跳过] 时间表推送已在设置里关闭")
+            return 0
+        node, lag = pick_node(now_bj())
+        if not node:
+            print("[跳过] 当前不在任何时间表节点的窗口内")
+            return 0
+        tasks, error = supabase_get("task")
+        if error:
+            print("[警告] 读取任务失败：" + error)
+        ok = send_feishu(build_timetable(node, lag, tasks or []), args.dry_run)
+        return 0 if ok else 1
 
     tasks, error = supabase_get("task")
     txns, error2 = supabase_get("txn")
