@@ -1,29 +1,55 @@
 name: 上岸系统提醒
+
 on:
   schedule:
-    - cron: '0 1 * * *'
-    - cron: '0 13 * * 0'
+    - cron: '0 1 * * 1-6'          # 北京 09:00 工作单元 1
+    - cron: '45 1 * * 1-6'          # 北京 09:45 短休息 1
+    - cron: '55 1 * * 1-6'          # 北京 09:55 工作单元 2
+    - cron: '40 2 * * 1-6'          # 北京 10:40 短休息 2
+    - cron: '50 2 * * 1-6'          # 北京 10:50 工作单元 3
+    - cron: '35 3 * * 1-6'          # 北京 11:35 短休息 3
+    - cron: '50 3 * * 1-6'          # 北京 11:50 午休 70 分钟
+    - cron: '0 5 * * 1-6'          # 北京 13:00 工作单元 4
+    - cron: '45 5 * * 1-6'          # 北京 13:45 长休息 15 分钟
+    - cron: '0 6 * * 1-6'          # 北京 14:00 工作单元 5
+    - cron: '45 6 * * 1-6'          # 北京 14:45 短休息 4
+    - cron: '55 6 * * 1-6'          # 北京 14:55 工作单元 6
+    - cron: '40 7 * * 1-6'          # 北京 15:40 短休息 5
+    - cron: '50 7 * * 1-6'          # 北京 15:50 工作单元 7
+    - cron: '35 8 * * 1-6'          # 北京 16:35 短休息 6
+    - cron: '50 8 * * 1-6'          # 北京 16:50 工作单元 8（弹性）
+    - cron: '35 9 * * 1-6'          # 北京 17:35 每日复盘
+    - cron: '0 13 * * 0'          # 北京 周日 21:00 本周回顾
   workflow_dispatch:
     inputs:
       kind:
         description: 'daily 今日提醒 / weekly 本周回顾'
         required: false
         default: 'daily'
+
 env:
   SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
   SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
   FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+
 jobs:
   remind:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: 发送今日提醒
-        if: github.event_name != 'workflow_dispatch' || inputs.kind != 'weekly'
-        run: python3 scripts/remind.py
-      - name: 发送本周回顾
-        if: github.event_name == 'workflow_dispatch' && inputs.kind == 'weekly'
+
+      - name: 时间表节点提醒（周一至周六）
+        if: github.event_name == 'schedule' && github.event.schedule != '0 13 * * 0'
+        run: python3 scripts/remind.py --timetable
+
+      - name: 本周回顾（周日 21:00 或手动）
+        if: (github.event_name == 'schedule' && github.event.schedule == '0 13 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.kind == 'weekly')
         run: python3 scripts/remind.py --weekly
+
+      - name: 今日提醒（手动触发）
+        if: github.event_name == 'workflow_dispatch' && inputs.kind != 'weekly'
+        run: python3 scripts/remind.py
