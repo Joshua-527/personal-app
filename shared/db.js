@@ -89,7 +89,7 @@
     const now = new Date().toISOString();
     const defaults = {};
     if (entity === 'task') Object.assign(defaults, { title: '', note: '', goalId: '', dueDate: today(), status: '待完成', priority: '中', category: '其他', parentId: null, repeat: null, createdAt: now, completedAt: null });
-    if (entity === 'goal') Object.assign(defaults, { title: '', type: '大目标', parentId: null, description: '', startDate: today(), endDate: '', kpi: '', status: '进行中', progress: 0 });
+    if (entity === 'goal') Object.assign(defaults, { title: '', type: '大目标', parentId: null, domain: '个人·重建', description: '', startDate: today(), endDate: '', kpi: '', status: '进行中', progress: 0 });
     if (entity === 'txn') Object.assign(defaults, { type: '支出', amount: 0, category: '其他', date: today(), note: '', account: '默认账户' });
     if (entity === 'debt') Object.assign(defaults, { name: '', principal: 0, rate: 0, monthlyPayment: 0, startDate: today(), status: '未还', note: '' });
     if (entity === 'sleep') Object.assign(defaults, { date: today(), sleepTime: '23:00', wakeTime: '07:30', note: '' });
