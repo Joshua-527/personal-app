@@ -1,4 +1,4 @@
-const CACHE = 'shangan-personal-v3';
+const CACHE = 'shangan-personal-v4';
 const ASSETS = [
   './', './index.html', './app.js', './styles.css', './manifest.webmanifest',
   '../shared/vendor/vue.global.prod.js', '../shared/db.js', '../shared/config.js',
