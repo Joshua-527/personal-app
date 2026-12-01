@@ -11,7 +11,7 @@
     timetableDays: [1, 2, 3, 4, 5, 6],
     theme: 'ink',
     cloudUrl: 'https://rxmpdyklmnojqgyqirgt.supabase.co',
-    cloudKey: 'sb_publishable_XO9FsbsyKxrdJMA3Y_ZiJQ_LkNIiAfP',
+    cloudKey: '',
     autoSync: true
   };
 
