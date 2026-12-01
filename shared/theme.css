@@ -300,3 +300,28 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .timetable-table tr.row-now td { background: rgba(0, 47, 167, .07); }
 .timetable-table tr.row-now td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
 .timetable-table .tag { margin-left: 8px; }
+
+/* ===== v5：删除按钮 / 日志 / 全景看板 / 底部导航 ===== */
+.task-del { flex: 0 0 auto; width: 26px; height: 26px; line-height: 1; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-muted); font-size: 14px; cursor: pointer; opacity: 0; transition: opacity .15s, background .15s, color .15s; }
+.task-row:hover .task-del, .task-del:focus-visible { opacity: 1; }
+.task-del:hover { background: #FBEBE7; color: var(--color-danger, #B4372B); }
+
+.log-day { padding: 14px 0; border-bottom: 1px dashed var(--color-line); }
+.log-day:last-child { border-bottom: 0; }
+.log-date { font-family: var(--font-mono, monospace); font-size: 12px; letter-spacing: .14em; color: var(--color-text-secondary); }
+
+.tree-children .tree-children { padding: 0 0 0 18px; }
+.tree-node .node-title span.completed { text-decoration: line-through; color: var(--color-text-muted); }
+
+.review-list { display: grid; gap: 12px; }
+.review-card { border: 1px solid var(--color-line); border-left: 3px solid var(--color-primary); background: var(--color-surface); padding: 16px; }
+.review-date { font-family: var(--font-mono, monospace); font-size: 12px; letter-spacing: .14em; color: var(--color-text-secondary); margin-bottom: 8px; }
+.review-done { white-space: pre-wrap; font-size: 14px; }
+.review-note { margin-top: 8px; }
+
+/* 底部导航重做 */
+.bottom-nav { position: fixed; z-index: 40; bottom: 0; left: 50%; transform: translateX(-50%); width: min(560px, 100%); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.94); backdrop-filter: blur(12px); border-top: 1px solid var(--color-line); }
+.bottom-nav button { display: grid; justify-items: center; gap: 3px; padding: 7px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); font-size: 11px; letter-spacing: .04em; cursor: pointer; transition: color .15s, background .15s; }
+.bottom-nav button.active { background: var(--color-primary); color: #fff; font-weight: 650; }
+.bottom-nav button span { font-size: 18px; line-height: 1; }
+@media (min-width: 560px) { .bottom-nav { border-left: 1px solid var(--color-line); border-right: 1px solid var(--color-line); } }
