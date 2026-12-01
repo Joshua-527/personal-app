@@ -1,0 +1,14 @@
+/* 个人管理端页面级布局。颜色与 spacing 均来自主题。 */
+.personal-header-meta { text-align: right; }
+.personal-header-meta small { display: block; color: var(--color-text-secondary); font-size: 11px; }
+.personal-header-meta b { font: 700 18px var(--font-mono); }
+.today-list { display: grid; gap: 10px; }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-title h2 { font-size: 19px; }
+.record-block { display: grid; gap: 12px; }
+.record-date { font: 700 26px var(--font-mono); color: var(--color-primary); }
+.goal-link { display: flex; align-items: center; justify-content: space-between; padding: 16px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
+.profile-hero { padding: 22px; background: var(--color-primary); color: var(--color-surface); border-radius: var(--radius-md); }
+.profile-hero p { color: var(--color-primary-soft); margin-top: 6px; }
+.progress-card { display: grid; gap: 12px; }
+@media (min-width: 561px) { .mobile-app { border-left: 1px solid var(--color-line); border-right: 1px solid var(--color-line); } }
