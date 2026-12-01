@@ -291,3 +291,12 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .modal-footer { margin: -16px -20px -20px; padding: 14px 20px calc(14px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* 每日时间表（作息管理） */
+.timetable-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.switch-line { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.timetable-table td { vertical-align: top; }
+.timetable-table tr.row-rest td { color: var(--muted); }
+.timetable-table tr.row-now td { background: rgba(0, 47, 167, .07); }
+.timetable-table tr.row-now td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.timetable-table .tag { margin-left: 8px; }
