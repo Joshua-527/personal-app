@@ -184,14 +184,16 @@
   </main>
 
   <nav class="bottom-nav">
-    <button v-for="t in [['record','记账'],['cashflow','现金流'],['debt','上岸']]" :key="t[0]" type="button"
-      :class="{ active: tab === t[0] }" @click="tab = t[0]">{{ t[1] }}</button>
+    <button v-for="t in [['record','▤','记账'],['cashflow','◷','现金流'],['debt','◎','上岸']]" :key="t[0]" type="button"
+      :class="{ active: tab === t[0] }" @click="tab = t[0]"><span aria-hidden="true">{{ t[1] }}</span>{{ t[2] }}</button>
   </nav>
 </div>`
   });
 
   app.config.globalProperties.UI = UI;
   app.config.globalProperties.C = C;
+
+  try { if (window.SEED && !DB.list('goal').length) { window.SEED.maybeSeed(); } } catch (err) { console.warn('seed skipped', err); }
 
   app.mount('#app');
   if (window.PWA) window.PWA.register();
