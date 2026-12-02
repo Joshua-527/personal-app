@@ -3,10 +3,10 @@
 
 :root {
   /* 纸 */
-  --paper: #f4eee2;
-  --paper-2: #fbf7ee;
-  --paper-3: #ece2d0;
-  --paper-4: #e3d6bf;
+  --paper: #edeee9;
+  --paper-2: #fbf9f3;
+  --paper-3: #e8e4da;
+  --paper-4: #ddd8cc;
 
   /* 墨 */
   --ink: #1b1713;
