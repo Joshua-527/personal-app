@@ -1,14 +1,61 @@
-/* 个人管理端页面级布局。颜色与 spacing 均来自主题。 */
-.personal-header-meta { text-align: right; }
-.personal-header-meta small { display: block; color: var(--color-text-secondary); font-size: 11px; }
-.personal-header-meta b { font: 700 18px var(--font-mono); }
-.today-list { display: grid; gap: 10px; }
-.section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.section-title h2 { font-size: 19px; }
+/* 个人管理端：页面级细节，颜色与节奏都来自 shared/theme.css。 */
+
+.mobile-header { border-bottom: 1px solid var(--color-line); padding-bottom: 12px; }
+.personal-header-meta { text-align: right; display: grid; gap: 2px; }
+.personal-header-meta small { color: var(--color-text-muted); font-size: 11.5px; letter-spacing: .04em; }
+.personal-header-meta b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 500; color: var(--stamp); }
+
+.today-list { display: grid; }
+.mobile-content > section + section { margin-top: 18px; }
+
+/* 任务行在手机上是一条横线，不是一个带框的按钮 */
+button.task-row {
+  width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--color-line);
+  border-radius: 0; background: transparent; padding: 12px 0;
+  display: flex; align-items: center; gap: 10px; color: var(--ink);
+}
+button.task-row:hover { background: rgba(230, 193, 105, .12); }
+button.task-row .task-title { flex: 1; min-width: 0; font-size: 15px; }
+button.task-row .priority-dot { flex: none; }
+button.task-row .tag { flex: none; max-width: 84px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+button.task-row.completed .task-title { color: var(--ink-3); text-decoration: line-through; }
+
+.section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--color-line-strong); }
+.section-title h2 { font-size: 17px; }
+
 .record-block { display: grid; gap: 12px; }
-.record-date { font: 700 26px var(--font-mono); color: var(--color-primary); }
-.goal-link { display: flex; align-items: center; justify-content: space-between; padding: 16px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
-.profile-hero { padding: 22px; background: var(--color-primary); color: var(--color-surface); border-radius: var(--radius-md); }
-.profile-hero p { color: var(--color-primary-soft); margin-top: 6px; }
-.progress-card { display: grid; gap: 12px; }
-@media (min-width: 561px) { .mobile-app { border-left: 1px solid var(--color-line); border-right: 1px solid var(--color-line); } }
+.record-date { font-family: var(--font-mono); font-size: 13px; letter-spacing: .08em; color: var(--ink-3); }
+
+.goal-link {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 0; border: 0; border-bottom: 1px solid var(--color-line);
+  background: transparent; color: var(--ink); text-decoration: none; font-size: 14px;
+}
+.goal-link:hover { color: var(--stamp); }
+
+.profile-hero { padding: 16px 0 14px; border-top: 1px solid var(--color-line-strong); border-bottom: 1px solid var(--color-line-strong); display: grid; gap: 6px; }
+.profile-hero h2 { font-size: 21px; }
+.profile-hero p { color: var(--ink-2); font-size: 13.5px; }
+
+.progress-card { display: grid; gap: 10px; }
+.journal-entry { border-bottom: 1px solid var(--color-line); padding: 12px 0; }
+.journal-entry:last-child { border-bottom: 0; }
+.journal-entry small { display: block; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); margin-bottom: 5px; }
+.journal-entry p { font-family: var(--font-display); font-size: 16px; line-height: 1.6; }
+
+@media (min-width: 561px) {
+  .mobile-app { border-left: 1px solid var(--color-line); border-right: 1px solid var(--color-line); min-height: 100vh; }
+}
+
+.mobile-header { flex-wrap: wrap; }
+button.task-row { overflow-wrap: anywhere; word-break: break-word; }
+button.task-row .tag { display: none; }
+.mobile-content { overflow-x: hidden; }
+
+button.task-row::after { content: '○'; flex: none; color: var(--ink-3); font-size: 15px; line-height: 1; }
+button.task-row.completed::after { content: '●'; color: var(--stamp); }
+
+/* 水杯：一枚枚小方章 */
+.mobile-app .water-cup { background: transparent; border: 1px solid var(--color-line); border-radius: 1px; box-shadow: none; }
+.mobile-app .water-cup.filled { background: var(--stamp); border-color: var(--stamp); }
+.mobile-app .water-cup:hover { border-color: var(--stamp); }
