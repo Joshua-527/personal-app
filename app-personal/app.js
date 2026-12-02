@@ -26,6 +26,7 @@
       };
     },
     computed: {
+      tabTitle() { return { today: '今天', tasks: '任务', record: '记录', me: '我的' }[this.tab] || '今天'; },
       activeTasks() { return this.tasks.filter(t => t.status !== '已完成' && t.status !== '已删除'); },
       todayList() {
         const today = this.today;
@@ -173,8 +174,7 @@
 <div class="mobile-app">
   <header class="mobile-header">
     <div>
-      <p class="eyebrow">SHANGAN · 个人管理</p>
-      <h1>今天</h1>
+      <h1>{{ tabTitle }}</h1>
     </div>
     <div class="personal-header-meta">
       <small>{{ todayLabel }}</small>
@@ -186,7 +186,7 @@
     <!-- 今天 -->
     <section v-if="tab === 'today'">
       <div class="mobile-hero">
-        <p class="eyebrow">今日待办</p>
+        <p class="label">今日待办</p>
         <strong>{{ todayList.length === 0 ? '清空啦' : todayList.length + ' 件' }}</strong>
         <small>做一件就很棒，不用全做完。</small>
       </div>
@@ -282,7 +282,7 @@
     <!-- 我的 -->
     <section v-if="tab === 'me'">
       <div class="profile-hero">
-        <p class="eyebrow">我的进度</p>
+        <p class="label">我的进度</p>
         <h2>上岸路上，慢慢来</h2>
         <p v-if="debtTotal > 0">待还债务合计 {{ UI.money(debtTotal) }}</p>
         <p v-else>没有登记的债务，轻装上阵。</p>
