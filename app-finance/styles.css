@@ -1,14 +1,32 @@
-/* 财务端页面级布局。颜色与 spacing 均来自主题。 */
-.cash-hero { padding: 24px 20px; background: var(--color-primary); color: var(--color-surface); border-radius: var(--radius-md); }
-.cash-hero .eyebrow { color: var(--color-accent); }
-.cash-hero strong { display: block; margin: 10px 0 4px; font: 700 clamp(36px, 12vw, 54px)/1 var(--font-mono); letter-spacing: -.05em; }
-.cash-hero small { color: var(--color-primary-soft); }
+/* 财务端：页面级细节，颜色与节奏都来自 shared/theme.css。 */
+
+.mobile-header { border-bottom: 1px solid var(--color-line); padding-bottom: 12px; }
+.personal-header-meta { text-align: right; display: grid; gap: 2px; }
+.personal-header-meta small { color: var(--color-text-muted); font-size: 11.5px; letter-spacing: .04em; }
+.personal-header-meta b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 500; color: var(--stamp); }
+
+.mobile-content > section + section { margin-top: 18px; }
+
+.section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--color-line-strong); }
+.section-title h2 { font-size: 17px; }
+
 .finance-list { display: grid; }
-.finance-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--color-line); }
+.finance-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-line); }
 .finance-row:last-child { border-bottom: 0; }
-.finance-row b { font: 700 18px var(--font-mono); }
-.debt-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); }
-.milestone-mobile { display: grid; gap: 7px; padding: 14px 0; border-bottom: 1px solid var(--color-line); }
-.milestone-mobile:last-child { border-bottom: 0; }
-.milestone-mobile .row-between { font-size: 14px; }
-@media (min-width: 561px) { .mobile-app { border-left: 1px solid var(--color-line); border-right: 1px solid var(--color-line); } }
+.finance-row p { font-size: 14px; }
+.finance-row b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 500; }
+
+.milestone { padding: 11px 0; border-bottom: 1px solid var(--color-line); }
+.milestone:last-child { border-bottom: 0; }
+.milestone-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 13px; }
+.milestone.reached .milestone-head { color: var(--color-success); }
+
+.debt-item { padding: 12px 0; border-bottom: 1px solid var(--color-line); }
+.debt-item:last-child { border-bottom: 0; }
+
+@media (min-width: 561px) {
+  .mobile-app { border-left: 1px solid var(--color-line); border-right: 1px solid var(--color-line); min-height: 100vh; }
+}
+
+.mobile-header { flex-wrap: wrap; }
+.mobile-content { overflow-x: hidden; }
