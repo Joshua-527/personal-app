@@ -176,12 +176,86 @@ def build_timetable(node, lag, tasks):
     lines.append("—— 周一到周六，每到一个节点提醒一次。")
     return "\n".join(lines)
 
+def supabase_post(record):
+    """写入一条记录（用于「这个节点已推送过」的去重）。"""
+    url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    key = os.environ.get("SUPABASE_KEY", "")
+    if not url or not key:
+        return False, "未配置 SUPABASE_URL / SUPABASE_KEY"
+    body = json.dumps(record).encode("utf-8")
+    request = urllib.request.Request(
+        url + "/rest/v1/records",
+        data=body,
+        method="POST",
+        headers={"apikey": key, "Authorization": "Bearer " + key,
+                 "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return 200 <= response.status < 300, None
+    except Exception as error:
+        return False, str(error)
+
+
+def already_sent(slot_id):
+    """云端 notification 里有没有这个节点。"""
+    rows, error = supabase_get("notification")
+    if error or not rows:
+        return False
+    return any(str(row.get("id") or "").endswith(slot_id) for row in rows)
+
+
+def mark_sent(slot_id, title, start):
+    today = now_bj().strftime("%Y-%m-%d")
+    record = {"id": "slot_" + today + "_" + start.replace(":", ""), "entity": "notification",
+              "data": {"id": "slot_" + today + "_" + start.replace(":", ""), "type": "timetable",
+                       "date": today, "time": start, "title": title, "time_raw": start}}
+    ok, error = supabase_post(record)
+    if not ok:
+        print("[警告] 去重标记写入失败：" + str(error))
+    return ok
+
+
+def tick(dry_run):
+    """兜底模式：每 15 分钟跑一次，把「刚开始 25 分钟内、还没发过」的节点补发出去。"""
+    now = now_bj()
+    if now.weekday() >= 6 and not dry_run:
+        print("[跳过] 周日不推时间表")
+        return 0
+    current = now.hour * 60 + now.minute
+    tasks, error = supabase_get("task")
+    if error:
+        print("[警告] 读取任务失败：" + error)
+    sent = 0
+    for node in TIMETABLE:
+        start = minutes_of(node[0])
+        diff = current - start
+        if not (0 <= diff <= 25):
+            continue
+        slot_id = "slot_" + now.strftime("%Y-%m-%d") + "_" + node[0].replace(":", "")
+        if not dry_run and already_sent(node[0].replace(":", "")):
+            continue
+        ok = send_feishu(build_timetable(node, diff, tasks or []), dry_run)
+        if not ok:
+            continue
+        sent += 1
+        if not dry_run:
+            mark_sent(slot_id, node[2], node[0])
+    if not sent:
+        print("[跳过] 没有到点的节点")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--weekly", action="store_true", help="发本周回顾")
     parser.add_argument("--timetable", action="store_true", help="按每日时间表推送当前节点")
+    parser.add_argument("--tick", action="store_true", help="兜底模式：补发 25 分钟内到点且未推送过的节点")
     parser.add_argument("--dry-run", action="store_true", help="只打印，不发送")
     args = parser.parse_args()
+
+    if args.tick:
+        return tick(args.dry_run)
 
     if args.timetable:
         if not setting_flag("timetablePush", True):
